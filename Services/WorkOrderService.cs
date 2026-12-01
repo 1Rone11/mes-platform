@@ -1,6 +1,7 @@
 using MesApi.Common;
 using MesApi.Contracts;
-
+using MesApi.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace MesApi.Services;
 
@@ -11,9 +12,16 @@ namespace MesApi.Services;
 
 public class WorkOrderService : IWorkOrderService
 {
+
+    private readonly MesDbContext _db;
+    public WorkOrderService(MesDbContext db)
+    {
+        _db = db;
+    }
     public PagedResult<WorkOrderDto> GetList(string? status, string? lineCode, int page, int pageSize)
     {
-        var query = DemoData.WorkOrders.AsEnumerable();
+        // AsNoTracking 列表制度，不需要变更追踪，省内存也更快
+        var query = _db.WorkOrders.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(status))
         {
             query = query.Where(o => o.Status == status);
@@ -21,19 +29,36 @@ public class WorkOrderService : IWorkOrderService
 
         if (!string.IsNullOrWhiteSpace(lineCode))
         {
-            query = query.Where(o => o.LineCode == lineCode);
+            // 直接走导航属性，EF会自己生成JOIN，不用手写。
+            query = query.Where(o => o.Line.Code == lineCode);
         }
 
         // 先排序再分页，顺序反了会导致每页数据不稳定
-        var sorted = query.OrderByDescending(o => o.PlanStart).ToList();
-        var total = sorted.Count;
-        var items = sorted.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        var total = query.Count();
+        var items = query.OrderByDescending(o => o.PlanStart)
+        .Skip((page - 1) * pageSize)
+        .Take(pageSize)
+        .Select(o => new WorkOrderDto(
+            o.Id, o.OrderNo,
+            o.Part.PartNo, o.Part.PartName,
+            o.Line.Code,
+            o.PlanQty, o.Status, o.PlanStart, o.PlanEnd
+        )).ToList();
 
         return new PagedResult<WorkOrderDto>(total, page, pageSize, items);
     }
 
     public WorkOrderDto? GetById(int id)
     {
-        return DemoData.WorkOrders.FirstOrDefault(o => o.Id == id);
+        return _db.WorkOrders
+        .AsNoTracking()
+        .Where(o=>o.Id == id)
+        .Select(o=> new WorkOrderDto(
+            o.Id, o.OrderNo,
+            o.Part.PartNo, o.Part.PartName,
+            o.Line.Code,
+            o.PlanQty, o.Status, o.PlanStart, o.PlanEnd
+        ))
+        .FirstOrDefault();
     }
 }
