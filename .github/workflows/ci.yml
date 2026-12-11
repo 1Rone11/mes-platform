@@ -1,0 +1,81 @@
+# 部署路径：<repo>/.github/workflows/ci.yml
+# 作用：只做「编译 + 冒烟」，不碰服务器。push / PR 都跑。
+# 为什么先单独有 ci.yml：第一次接流水线时，90% 的失败都在 restore/build 阶段
+# （SDK 版本、锁定文件、大小写敏感、缺 NuGet 源）。先把这段跑绿，再加部署，
+# 否则你会在「服务器连不上」和「编译不过」之间反复怀疑人生。
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", ".gitignore"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# 同一分支连续 push 时，取消上一轮没跑完的，省 Actions 分钟数
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 8.0.x 会匹配到最新的 8.0.4xx 补丁版；
+      # 本机是 8.0.427，写死 8.0.427 容易和 runner 上已装版本冲突，用浮动小版本更稳
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      # NuGet 缓存：key 用 csproj 的哈希，csproj 不变就不重新下载包
+      - name: Cache NuGet
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+
+      - name: Restore
+        run: dotnet restore --verbosity minimal
+
+      # Release + 把警告当错误会踩到 NuGet 包内部的警告，这里只开自己的
+      - name: Build
+        run: dotnet build --no-restore -c Release --verbosity minimal
+
+      # 冒烟测试：不连数据库，只验证「进程能起来 + 端口能监听」。
+      # 本仓库暂时没有 xUnit 测试项目，用这一条代替，防止编译过但运行时炸。
+      - name: Smoke test (process boots)
+        run: |
+          set -euo pipefail
+          dotnet publish apps/api/MesApi.csproj -c Release --self-contained false -o ./_smoke
+          # 故意给一个连不上的库，只要进程不因为「配置缺项」直接退出即可
+          ConnectionStrings__MesDb="Host=127.0.0.1;Port=1;Database=x;Username=x;Password=x;Timeout=1" \
+          ASPNETCORE_URLS="http://127.0.0.1:5999" \
+          ASPNETCORE_ENVIRONMENT=Production \
+          dotnet ./_smoke/MesApi.dll &
+          APP_PID=$!
+          for i in $(seq 1 20); do
+            if (echo > /dev/tcp/127.0.0.1/5999) 2>/dev/null; then
+              echo "OK: port 5999 is listening (pid $APP_PID)"
+              kill $APP_PID 2>/dev/null || true
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "FAIL: app did not listen on 5999 within 20s"
+          kill $APP_PID 2>/dev/null || true
+          exit 1
