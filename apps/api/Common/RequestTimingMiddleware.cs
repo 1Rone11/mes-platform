@@ -5,7 +5,7 @@ namespace MesApi.Common;
 /// <summary>
 /// 记录每个请求的耗时。中间件是"洋葱"：await _next() 之前是"进去"，之后是"出来"。
 /// </summary>
-public class RequestTimingMiddleware
+public partial class RequestTimingMiddleware
 {
     private readonly RequestDelegate _next;
     private readonly ILogger<RequestTimingMiddleware> _logger;
@@ -28,12 +28,21 @@ public class RequestTimingMiddleware
         finally
         {
             sw.Stop();                     // 洋葱的"出来"，此时响应状态码已确定
-            _logger.LogInformation(
-                "{Method} {Path} => {StatusCode} in {Elapsed}ms",
+            LogRequestCompleted(
+                _logger,
                 context.Request.Method,
                 context.Request.Path.Value,
                 context.Response.StatusCode,
                 sw.ElapsedMilliseconds);
         }
     }
+
+    // LoggerMessage 源生成器：编译期生成解析日志模板的代码，省掉每次打日志的装箱和模板解析。
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Method} {Path} => {StatusCode} in {Elapsed}ms")]
+    private static partial void LogRequestCompleted(
+        ILogger logger,
+        string method,
+        string? path,
+        int statusCode,
+        long elapsed);
 }
