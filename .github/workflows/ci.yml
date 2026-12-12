@@ -62,7 +62,7 @@ jobs:
 
       #集成测试：GitHub 的 ubuntu-latest 自带 Docker，Testcontainers 能直接起容器
       - name: Test(integration)
-        run: dotnet test -no-build -c Release --filter "FullyQualifiedName~MesApi.IntegrationTests" --verbosity minimal
+        run: dotnet test --no-build -c Release --filter "FullyQualifiedName~MesApi.IntegrationTests" --verbosity minimal
       # 冒烟测试：不连数据库，只验证「进程能起来 + 端口能监听」。
       # 本仓库暂时没有 xUnit 测试项目，用这一条代替，防止编译过但运行时炸。
       - name: Smoke test (process boots)
