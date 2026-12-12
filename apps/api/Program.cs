@@ -19,6 +19,7 @@ builder.Services.AddDbContext<MesDbContext>(options =>{
 
 // --- 业务服务 ---
 builder.Services.AddScoped<IWorkOrderService, WorkOrderService>(); // 接口实现的映射
+builder.Services.AddSingleton<IPasswordHasherService,PasswordHasherService>();
 // --- DI 实验室 ---
 builder.Services.AddSingleton<ISingletonProbe, SingletonProbe>();
 builder.Services.AddScoped<IScopedProbe, ScopedProbe>();
@@ -57,3 +58,5 @@ app.MapLineEndpoints();
 app.MapControllers();      // 扫描 Controllers/ 下的所有控制器
 
 app.Run();
+// 供 WebApplicationFactory<Program> 使用：顶层语句生成的 Program 默认是 internal
+public partial class Program;
