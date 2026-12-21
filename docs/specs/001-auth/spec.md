@@ -16,6 +16,7 @@
 **Given** 数据库中已存在 `admin` / `Admin@12345` 的启用账号
 **When** `POST /api/v1/auth/login` body `{"account":"admin","password":"Admin@12345"}`
 **Then**
+
 - HTTP `200`
 - 响应体符合 `ApiResult<LoginResult>`：`code=0`，`data.accessToken` 非空，`data.refreshToken` 非空，`data.expiresIn` 为 `3600`
 - `data.user.role == "admin"`
@@ -30,9 +31,12 @@
 **Given** 同上账号
 **When** 密码改为 `wrong-password`
 **Then**
+
 - HTTP `401`
-- `code == 1001`（`ErrorCodes.InvalidCredentials`）
+- `code == 40101`（`ErrorCodes.InvalidCredentials`）
 - 响应体**不透露**"用户不存在"与"密码错误"的区别（两种情况返回同一 code 与同一 message）
+
+1. 两种情况（账号不存在 / 密码错）返回**完全相同的** `code` 与 `message`
 
 **判定**：`[IT] Login_WithWrongPassword_Returns401_AndSameMessageAsUnknownUser`
 
@@ -42,7 +46,7 @@
 
 **Given** 账号 `is_active = false`
 **When** 用正确密码登录
-**Then** HTTP `403`，`code == 1002`（`ErrorCodes.AccountDisabled`）
+**Then** HTTP `403`，`code == 40301`（`ErrorCodes.AccountDisabled`）
 
 **判定**：`[IT] Login_WithDisabledAccount_Returns403`
 
@@ -75,8 +79,9 @@
 **Given** 用 `operator` 账号登录拿到的 token
 **When** `POST /api/v1/work-orders` 建工单
 **Then**
+
 - HTTP **`403`**（不是 401 —— 身份是有效的，只是没权限）
-- `code == 1003`（`ErrorCodes.Forbidden`）
+- `code == 40302`（`ErrorCodes.Forbidden`）
 
 **判定**：`[IT] CreateWorkOrder_AsOperator_Returns403`
 
@@ -86,7 +91,7 @@
 
 **Given** 一个 `exp` 已过期的 access token（测试里用 `expiresIn=0` 或手工构造）
 **When** 访问受保护接口
-**Then** HTTP `401`，`code == 1004`（`ErrorCodes.TokenExpired`）
+**Then** HTTP `401`，`code == 40102`（`ErrorCodes.TokenExpired`）
 
 **判定**：`[IT] ExpiredToken_Returns401WithTokenExpiredCode`
 
@@ -108,7 +113,7 @@
 
 **Given** 伪造/篡改的 refreshToken
 **When** 同上
-**Then** HTTP `401`，`code == 1005`（`ErrorCodes.InvalidRefreshToken`）
+**Then** HTTP `401`，`code == 40103`（`ErrorCodes.InvalidRefreshToken`）
 
 **判定**：`[IT] Refresh_WithTamperedToken_Returns401`
 
@@ -128,6 +133,7 @@
 
 **Given** 任意创建的用户
 **Then** 数据库 `sys_user.password_hash` 列的值
+
 - 不以明文形式包含原密码
 - 以 `AQAAAA` 开头（`PasswordHasher` v3 格式的 Base64 前缀，PBKDF2-HMAC-SHA512 / 100k 迭代）
 
@@ -139,6 +145,7 @@
 
 **Given** 一个签发的 access token
 **Then** 解码 payload 后：
+
 - 含 `sub`（用户 id）、`name`（账号）、`role`（角色）、`exp`、`iat`
 - **不含**任何密码相关字段、不含手机号/邮箱等 PII
 
@@ -148,9 +155,9 @@
 
 ## 未覆盖（明确写出来，避免误以为漏了）
 
-| 场景 | 为什么没写 |
-|---|---|
+| 场景                   | 为什么没写                                                                    |
+| ---------------------- | ----------------------------------------------------------------------------- |
 | 刷新令牌轮换与重放检测 | 本版 refresh 长期有效，靠 DB 里一张 `sys_refresh_token` 表可随时吊销（W2 补） |
-| 并发登录同一账号 | 无状态 JWT 天然支持，不需要额外规则 |
-| CSRF | 用 Bearer Token 而非 Cookie，CSRF 不适用 |
-| 密码复杂度校验 | 只在**创建用户**时校验（≥8 位含大小写数字），登录时不校验 |
+| 并发登录同一账号       | 无状态 JWT 天然支持，不需要额外规则                                           |
+| CSRF                   | 用 Bearer Token 而非 Cookie，CSRF 不适用                                      |
+| 密码复杂度校验         | 只在**创建用户**时校验（≥8 位含大小写数字），登录时不校验                     |

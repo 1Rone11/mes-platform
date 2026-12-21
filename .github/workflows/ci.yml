@@ -71,6 +71,7 @@ jobs:
           dotnet publish apps/api/MesApi.csproj -c Release --self-contained false -o ./_smoke
           # 故意给一个连不上的库，只要进程不因为「配置缺项」直接退出即可
           ConnectionStrings__MesDb="Host=127.0.0.1;Port=1;Database=x;Username=x;Password=x;Timeout=1" \
+          Jwt__Key="ci-only-smoke-key-0123456789abcdefghij" \
           ASPNETCORE_URLS="http://127.0.0.1:5999" \
           ASPNETCORE_ENVIRONMENT=Production \
           dotnet ./_smoke/MesApi.dll &

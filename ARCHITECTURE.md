@@ -29,26 +29,28 @@ L0  Config        apps/api/Options/*.cs, appsettings*.json
 
 ## 2. 依赖方向（红线，用测试强制）
 
-| 规则 | 违反示例 | 强制手段 |
-|---|---|---|
-| `Data` 不得引用 `Services` / `Endpoints` | 实体里出现 `IWorkOrderService` | `ArchTests.LayeringTests`（见 §4） |
-| `Services` 不得引用 `Microsoft.AspNetCore.*` | Service 里 `HttpContext.User` 取用户 | 同上 + code review |
-| `Endpoints` 不得直接 `new` 一个 `DbContext` | 端点里 `using var db = new MesDbContext()` | 同上 |
-| `Contracts` 不得引用 `Data.Entities` | `WorkOrderDto` 里嵌 `WorkOrder` 实体 | 同上 |
+| 规则                                         | 违反示例                                   | 强制手段                           |
+| -------------------------------------------- | ------------------------------------------ | ---------------------------------- |
+| `Data` 不得引用 `Services` / `Endpoints`     | 实体里出现 `IWorkOrderService`             | `ArchTests.LayeringTests`（见 §4） |
+| `Services` 不得引用 `Microsoft.AspNetCore.*` | Service 里 `HttpContext.User` 取用户       | 同上 + code review                 |
+| `Endpoints` 不得直接 `new` 一个 `DbContext`  | 端点里 `using var db = new MesDbContext()` | 同上                               |
+| `Contracts` 不得引用 `Data.Entities`         | `WorkOrderDto` 里嵌 `WorkOrder` 实体       | 同上                               |
 
-**当前状态（2026-12-11）**：`Data/Entities` 与 `Contracts` 已分离，但 `WorkOrdersController` 直接注入了 `MesDbContext`——**这是已知违规，W1-D3 修**。写在此处是为了让 Agent 知道这是待还的债，不是可模仿的范例。
+**当前状态（2026-12-11）**：`Data/Entities` 与 `Contracts` 已分离
+
+已知违规：无。（原 WorkOrdersController 直连 DbContext 已于 W1-D2 修掉，架构测试第 3 条兜底）
 
 ## 3. 关键机制位置（改功能前先看这里）
 
-| 机制 | 文件 | 说明 |
-|---|---|---|
-| 统一返回外壳 | `apps/api/Common/ApiResult.cs` | `{code, message, data}`，code=0 成功 |
-| 分页 | `apps/api/Common/PagedResult.cs` | `{total, page, pageSize, items}` |
-| 全局异常 | `apps/api/Common/ExceptionHandlingMiddleware.cs` | 最外层，捕获后转 `ApiResult.Fail` |
-| 错误码 | `apps/api/Common/ErrorCodes.cs` | 业务码与 HTTP 状态码**各管一层** |
-| 请求计时 | `apps/api/Common/RequestTimingMiddleware.cs` | 记录耗时，W3 接结构化日志 |
-| 中间件顺序 | `apps/api/Program.cs` | 自上而下"进入"，自下而上"返回"。异常必须最外层 |
-| 实体映射 | `apps/api/Data/MesDbContext.cs` | Fluent API 显式命名（表名/列名/索引），**不用约定推断** |
+| 机制         | 文件                                             | 说明                                                    |
+| ------------ | ------------------------------------------------ | ------------------------------------------------------- |
+| 统一返回外壳 | `apps/api/Common/ApiResult.cs`                   | `{code, message, data}`，code=0 成功                    |
+| 分页         | `apps/api/Common/PagedResult.cs`                 | `{total, page, pageSize, items}`                        |
+| 全局异常     | `apps/api/Common/ExceptionHandlingMiddleware.cs` | 最外层，捕获后转 `ApiResult.Fail`                       |
+| 错误码       | `apps/api/Common/ErrorCodes.cs`                  | 业务码与 HTTP 状态码**各管一层**                        |
+| 请求计时     | `apps/api/Common/RequestTimingMiddleware.cs`     | 记录耗时，W3 接结构化日志                               |
+| 中间件顺序   | `apps/api/Program.cs`                            | 自上而下"进入"，自下而上"返回"。异常必须最外层          |
+| 实体映射     | `apps/api/Data/MesDbContext.cs`                  | Fluent API 显式命名（表名/列名/索引），**不用约定推断** |
 
 ## 4. 约束如何被强制
 
@@ -68,6 +70,7 @@ public void Data_不应引用_Services()
 ```
 
 规则清单（每条一个 `[Fact]`）：
+
 1. `MesApi.Data.*` 不依赖 `MesApi.Services.*`
 2. `MesApi.Services.*` 不依赖 `Microsoft.AspNetCore.Http`
 3. `MesApi.Contracts.*` 不依赖 `MesApi.Data.Entities`
@@ -76,6 +79,7 @@ public void Data_不应引用_Services()
 ### 4.2 编译期强制
 
 `Directory.Build.props` 全局开启：
+
 ```xml
 <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
 <Nullable>enable</Nullable>
@@ -107,6 +111,7 @@ docker network: web (external)
 见 `docs/product/PRODUCT.md` §4。摘要：不做多租户、不做代码生成器、不做审批流、不做支付、不做微服务、不引入 MediatR/AutoMapper/MassTransit。
 
 **技术栈锁定**（换任何一项都要先写 ADR）：
+
 - .NET 8 / ASP.NET Core 8
 - EF Core 8 + Npgsql 8（**不用 SqlSugar**，Admin.NET 用它是历史原因）
 - PostgreSQL 16
