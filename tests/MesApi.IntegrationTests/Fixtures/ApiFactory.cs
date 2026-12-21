@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-
+using MesApi.Services;
 namespace MesApi.IntegrationTests.Fixtures;
 
 /// <summary>
@@ -35,4 +35,19 @@ public class ApiFactory : WebApplicationFactory<Program>
         using var scope = Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<MesDbContext>().Database.MigrateAsync();
     }
+    
+    /// <summary>
+    /// 灌种子数据。生产环境走 Program.cs 的启动钩子，测试里必须显式调用 ——
+    /// WebApplicationFactory 只复用到 builder.Build() 为止，app.Run() 之前的启动逻辑不保证执行。
+    /// </summary>
+    public async Task SeedAsync()
+    {
+        using var scope = Services.CreateScope();
+        var sp = scope.ServiceProvider;
+        await DbSeeder.SeedAsync(
+            sp.GetRequiredService<MesDbContext>(),
+            sp.GetRequiredService<IPasswordHasherService>());
+    }
+
+
 }

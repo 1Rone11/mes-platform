@@ -111,6 +111,71 @@ namespace MesApi.Migrations
                     b.ToTable("base_part", (string)null);
                 });
 
+            modelBuilder.Entity("MesApi.Data.Entities.SysUser", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Account")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("account");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("display_name");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<DateTime?>("LastLoginAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_login_at");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("password_hash");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("role");
+
+                    b.Property<int?>("WorkshopId")
+                        .HasColumnType("integer")
+                        .HasColumnName("workshop_id");
+
+                    b.HasKey("Id")
+                        .HasName("sys_user_pkey");
+
+                    b.HasIndex(new[] { "Account" }, "ix_sys_user_account")
+                        .IsUnique();
+
+                    b.ToTable("sys_user", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_sys_user_role", "role IN ('admin','supervisor','operator')");
+                        });
+                });
+
             modelBuilder.Entity("MesApi.Data.Entities.WorkOrder", b =>
                 {
                     b.Property<int>("Id")

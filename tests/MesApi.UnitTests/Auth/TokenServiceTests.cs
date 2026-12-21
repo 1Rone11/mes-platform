@@ -10,7 +10,7 @@ namespace MesApi.UnitTests.Auth;
 public class TokenServiceTests
 {
     private static TokenService CreateService() =>
-        new(Options.Create(new JwtOptions
+        new(Microsoft.Extensions.Options.Options.Create(new JwtOptions
         {
             Issuer = "mes-api",
             Audience = "mes-web",

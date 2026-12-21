@@ -3,8 +3,9 @@ using MesApi.IntegrationTests.Fixtures;
 using System.Net;
 
 namespace MesApi.IntegrationTests;
+[Collection(ApiTestGroup.Name)]
 
-public class SmokeTests : IClassFixture<ApiFixture>
+public class SmokeTests
 {
     private readonly ApiFixture _fixture;
 

@@ -10,8 +10,8 @@ public interface IPasswordHasherService{
 
 /// <summary>
 /// 直接用 ASP.NET Core Identity 的 PasswordHasher，不自己造盐值/迭代次数。
-/// 面试点：它默认 PBKDF2-HMAC-SHA512 / 210000 次迭代 / 16 字节随机盐，
-/// hash 串以 base64 编码，前 4 字节是格式版本，所以固定以 "AQAAAA" 开头。
+/// 面试点：net8 下默认 PBKDF2-HMAC-SHA512 / 100000 次迭代 / 16 字节随机盐
+/// （210000 是 .NET 9 改的默认值，本项目 TargetFramework=net8.0，别记混）。
 /// </summary>
 
 public class PasswordHasherService : IPasswordHasherService
