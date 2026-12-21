@@ -14,4 +14,13 @@ public static class ErrorCodes
     public const int InvalidPassword = 40001;
 
     public const int ServerError = 50000;
+
+    // -------鉴权（HTTP 401）-------
+    public const int InvalidCredentials = 40101; // 账号不存在 或 密码错误(故意不区分)
+    public const int TokenExpired = 40102; // access token 过期 -> 前端去刷新
+
+    public const int InvalidRefreshToken = 40103; // refresh 无效/被篡改 -> 前端跳出登录
+    // -------鉴权（HTTP 403）-------
+    public const int AccountDisabled = 40301; // 账号停用
+    public const int Forbidden = 40302; // 身份有效但无权限
 }

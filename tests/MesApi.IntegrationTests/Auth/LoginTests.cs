@@ -1,6 +1,8 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
+using MesApi.Common;
 using MesApi.IntegrationTests.Fixtures;
 
 namespace MesApi.IntegrationTests.Auth;
@@ -8,7 +10,8 @@ namespace MesApi.IntegrationTests.Auth;
 /// <summary>
 /// 001-auth R1 / R2。判定标准见 docs/specs/001-auth/spec.md，测试名与那里的 [IT] 一一对应。
 /// </summary>
-public class LoginTests : IClassFixture<ApiFixture>
+[Collection(ApiTestGroup.Name)]
+public class LoginTests
 {
     private const string AdminAccount = "admin";
     private const string AdminPassword = "Admin@12345";
@@ -42,6 +45,26 @@ public class LoginTests : IClassFixture<ApiFixture>
         // 响应体里不能出现任何形式的密码字段
         raw.Should().NotContainEquivalentOf("password_hash");
         raw.Should().NotContainEquivalentOf("passwordHash");
+    }
+
+    [Fact]
+    public async Task Login_WithWrongPassword_Returns401_AndSameMessageAsUnknownUser()
+    {
+        using var client = await PrepareClientAsync();
+        using var wrongPassword = await client.PostAsJsonAsync("/api/v1/auth/login",
+            new { account = AdminAccount, password = "wrong-password" });
+        using var unknownUser = await client.PostAsJsonAsync("/api/v1/auth/login",
+            new { account = "no-such-user", password = "wrong-password" });
+
+        wrongPassword.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        unknownUser.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        using var wrongBody = JsonDocument.Parse(await wrongPassword.Content.ReadAsStringAsync());
+        using var unknownBody = JsonDocument.Parse(await unknownUser.Content.ReadAsStringAsync());
+        wrongBody.RootElement.GetProperty("code").GetInt32().Should().Be(40101);
+        unknownBody.RootElement.GetProperty("code").GetInt32().Should().Be(40101);
+        unknownBody.RootElement.GetProperty("message").GetString()
+            .Should().Be(wrongBody.RootElement.GetProperty("message").GetString());
     }
 
     private async Task<HttpClient> PrepareClientAsync()

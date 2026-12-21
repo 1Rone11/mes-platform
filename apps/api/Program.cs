@@ -20,6 +20,10 @@ builder.Services.AddDbContext<MesDbContext>(options =>{
 // --- 业务服务 ---
 builder.Services.AddScoped<IWorkOrderService, WorkOrderService>(); // 接口实现的映射
 builder.Services.AddSingleton<IPasswordHasherService,PasswordHasherService>();
+builder.Services.AddSingleton<ITokenService, TokenService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+
+// builder.Services.AddScoped<IAuthService, AuthService>();
 // --- DI 实验室 ---
 builder.Services.AddSingleton<ISingletonProbe, SingletonProbe>();
 builder.Services.AddScoped<IScopedProbe, ScopedProbe>();
@@ -27,9 +31,13 @@ builder.Services.AddTransient<ITransientProbe, TransientProbe>(); // 故意注�
 
 // --- 配置强类型 ---
 builder.Services.Configure<MqttOptions>(builder.Configuration.GetSection(MqttOptions.SectionName));
-
-
-
+// --- JWT 配置：ValidateOnStart 让"密钥没配"在启动时炸，而不是等第一个登录请求才炸 ---
+builder.Services.AddOptions<JwtOptions>()
+    .Bind(builder.Configuration.GetSection(JwtOptions.SectionName))
+    .Validate(o => !string.IsNullOrWhiteSpace(o.Key) && o.Key.Length >= JwtOptions.MinKeyLength,
+        $"Jwt:Key 未配置或过短：HS256 要求 ≥{JwtOptions.MinKeyLength} 字节（检查环境变量 JWT__KEY）")
+    .ValidateOnStart();
+    
 // builder.Logging.ClearProviders();
 // builder.Logging.AddConsole();
 // builder.Logging.SetMinimumLevel(LogLevel.Debug);
@@ -55,8 +63,34 @@ app.UseHttpsRedirection();
 // 3. 映射端点
 app.MapWorkshopEndpoints();
 app.MapLineEndpoints();
+app.MapAuthEndpoints();
 app.MapControllers();      // 扫描 Controllers/ 下的所有控制器
+
+
+// 仅在配置 Db:AutoMigrate=true 时启动建表 + 灌种子（幂等）：
+// - Development: appsettings.Development.json 为 true，方便本地直接联调
+// - Production / CI 冒烟: appsettings.json 默认为 false，避免连假库时直接崩
+if (app.Configuration.GetValue<bool>("Db:AutoMigrate"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var sp = scope.ServiceProvider;
+    var db = sp.GetRequiredService<MesDbContext>();
+    await db.Database.MigrateAsync();
+    await DbSeeder.SeedAsync(db, sp.GetRequiredService<IPasswordHasherService>());
+
+    Log.DatabaseMigratedAndSeeded(app.Logger);
+
+
+}
 
 app.Run();
 // 供 WebApplicationFactory<Program> 使用：顶层语句生成的 Program 默认是 internal
+
 public partial class Program;
+
+
+internal static partial class Log
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "数据库已迁移，种子数据就绪")]
+    public static partial void DatabaseMigratedAndSeeded(ILogger logger);
+}
